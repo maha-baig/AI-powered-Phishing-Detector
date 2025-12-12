@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>PhishGuard — URL Safety</title>
+    <style>
+      :root {
+        --bg: #fff;
+        --muted: #666;
+        --danger: #b00020;
+        --safe: #0a7;
+        --accent: #2b6df6;
+      }
+      body {
+        font-family: Inter, Arial, sans-serif;
+        width: 320px;
+        padding: 12px;
+        background: var(--bg);
+        color: #111;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      input[type="text"],
+      input[type="password"] {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        flex: 1;
+      }
+      button {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        padding: 8px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #result {
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 6px;
+        background: #f7f9fc;
+        border: 1px solid #eef;
+      }
+      .danger {
+        color: var(--danger);
+        font-weight: 700;
+      }
+      .safe {
+        color: var(--safe);
+        font-weight: 700;
+      }
+      .meta {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      details summary {
+        cursor: pointer;
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <div class="row" style="margin-bottom: 8px">
+        <button id="check" style="flex: 1">Check current tab</button>
+      </div>
+      <details style="margin-top: 6px">
+        <summary>Settings (API endpoint / key)</summary>
+        <div class="row" style="margin-top: 8px">
+          <input
+            id="apiUrl"
+            type="text"
+            placeholder="https://api.example.com/predict"
+          />
+          <button id="saveApi">Save</button>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input id="apiKey" type="password" placeholder="API key (optional)" />
+        </div>
+      </details>
+      <div id="apiInfo" class="meta"></div>
+      <div id="result"></div>
+      <div id="history" class="meta" style="margin-top: 10px"></div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

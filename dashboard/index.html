@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="phishnot — real-time URL scanner and typosquat monitor. Scan URLs, view screenshots and certificate details."
+    />
+    <title>Phishing Detector Dashboard</title>
+    <link
+      rel="icon"
+      href="/dashboard/assets/phishnot-logo.svg"
+      type="image/svg+xml"
+    />
+    <link rel="apple-touch-icon" href="/dashboard/assets/phishnot-logo.svg" />
+    <meta name="theme-color" content="#0b78d1" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="site-header">
+        <div class="brand">
+          <div class="logo">
+            <img src="assets/phishnot-logo.svg" alt="phishnot logo" />
+          </div>
+          <div>
+            <h1>phishnot</h1>
+            <div
+              id="serviceInfo"
+              class="service-info"
+              style="display: inline-block; margin-top: 6px"
+            >
+              Service status
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div class="hero-left">
+          <h2>Scan a URL</h2>
+          <p class="muted">
+            Quickly check whether a URL is likely to be phishing.
+          </p>
+          <div class="check">
+            <input
+              id="checkUrl"
+              placeholder="Enter URL to scan (https://...)"
+            />
+            <button id="checkBtn">Scan</button>
+          </div>
+          <details style="margin-top: 10px">
+            <summary
+              style="cursor: pointer; color: var(--muted); font-size: 13px"
+            >
+              Settings (API endpoint / key)
+            </summary>
+            <div class="controls" style="margin-top: 8px">
+              <input
+                id="apiUrl"
+                placeholder="https://api.example.com/predict"
+              />
+              <input id="apiKey" placeholder="API key (optional)" />
+              <button id="save">Save</button>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- features intentionally removed for a minimal UI -->
+
+      <section class="results">
+        <div id="result"></div>
+        <h3>Recent Predictions</h3>
+        <div id="logs"></div>
+      </section>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>

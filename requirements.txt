@@ -1,0 +1,11 @@
+flask
+flask-cors
+joblib
+scikit-learn
+pandas
+tldextract
+validators
+numpy
+requests
+beautifulsoup4
+python-whois

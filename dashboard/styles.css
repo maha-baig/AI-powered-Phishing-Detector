@@ -1,0 +1,87 @@
+:root {
+  --accent: #2b6df6;
+  --bg: #fff;
+  --muted: #666;
+}
+body {
+  font-family: Inter, Arial, sans-serif;
+  background: var(--bg);
+  color: #111;
+  padding: 16px;
+}
+.container {
+  max-width: 820px;
+  margin: 0 auto;
+}
+.controls,
+.check {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+input {
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  flex: 1;
+}
+button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+#logs {
+  border: 1px solid #eee;
+  padding: 8px;
+  border-radius: 6px;
+  background: #fbfbfe;
+  max-height: 320px;
+  overflow: auto;
+}
+.log-item {
+  padding: 6px;
+  border-bottom: 1px solid #f0f0f5;
+}
+.log-item:last-child {
+  border-bottom: none;
+}
+.service-info {
+  margin-bottom: 10px;
+  padding: 8px;
+  background: #f4f7ff;
+  border: 1px solid #e6edff;
+  border-radius: 6px;
+  color: #0b3a8c;
+  font-size: 13px;
+}
+.hero {
+  margin-bottom: 12px;
+}
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.result-box {
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  border: 1px solid #eef2ff;
+  background: #fbfdff;
+}
+.verdict {
+  font-weight: 700;
+  font-size: 15px;
+}
+.verdict.safe {
+  color: #0a7;
+}
+.verdict.phish {
+  color: #b00020;
+}
+.prob {
+  color: #333;
+  font-size: 13px;
+  margin-left: 8px;
+}
