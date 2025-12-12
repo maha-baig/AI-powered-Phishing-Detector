@@ -6,6 +6,7 @@ __pycache__/
 logs/
 cache/
 extension.zip
+extension/
 models/*.joblib
 LegitPhish Dataset/
 URL-Phish A Feature-Engineered Dataset for Phishin/

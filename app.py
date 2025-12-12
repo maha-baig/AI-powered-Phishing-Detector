@@ -266,9 +266,12 @@ def examples():
 
 
 
+@APP.route('/')
+def home():
+    return dashboard_index()
+
 @APP.route('/dashboard/')
 def dashboard_index():
-    # serve the dashboard index.html
     dash_dir = BASE_DIR / 'dashboard'
     index_path = dash_dir / 'index.html'
     if index_path.exists():

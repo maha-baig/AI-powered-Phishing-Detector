@@ -4,10 +4,10 @@ Detect likely phishing URLs using a Python ML API plus a Chrome extension. Inclu
 
 **Highlights**
 
-- Local Flask API exposes `GET /predict?url=...`
-- Chrome extension calls the local/hosted API and warns on suspicious URLs
+- Flask API exposes `GET /predict?url=...`
+- Built-in web dashboard served at `/` for scanning URLs
 - Training scripts for baseline and enriched models
-- Dockerfile and deploy guide for hosting the API
+- Dockerfile and deploy guide for hosting the API and dashboard
 
 **Repo Structure**
 
@@ -15,7 +15,6 @@ Detect likely phishing URLs using a Python ML API plus a Chrome extension. Inclu
 - `features.py` — URL feature extraction
 - `train*.py` — training scripts (baseline, tuned, reputation, enriched)
 - `models/` — saved models (`*.joblib`) and `threshold.txt`
-- `extension/` — Chrome extension (popup, options, icons)
 - `dashboard/` — simple static dashboard to check URLs
 - `logs/` — API prediction logs (`predictions.csv`)
 - `README_DEPLOY.md` — deployment guide with Docker and hosting notes
@@ -46,12 +45,10 @@ Detect likely phishing URLs using a Python ML API plus a Chrome extension. Inclu
 - `GET /health` — health check
 - `GET /examples` — optional examples using recent logs or Bing (see `README_DEPLOY.md`)
 
-**Chrome Extension**
+**Web Dashboard**
 
-- Open `chrome://extensions`
-- Enable Developer mode
-- `Load unpacked` → select the `extension` folder
-- In the popup, set API base (e.g., `http://localhost:5000`) and use the checker
+- After starting the API, open `http://localhost:5000/`
+- The dashboard UI provides URL input and shows results and recent logs
 
 **Dashboard**
 
