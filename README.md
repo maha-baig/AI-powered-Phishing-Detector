@@ -1,5 +1,8 @@
 # AI‑Powered Phishing Detector
 
+[![CI](https://github.com/maha-baig/AI-powered-Phishing-Detector/actions/workflows/ci.yml/badge.svg)](https://github.com/maha-baig/AI-powered-Phishing-Detector/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 Detect likely phishing URLs using a Python ML API plus a Chrome extension. Includes a simple dashboard and optional enrichment steps for reputation and age features.
 
 **Highlights**
