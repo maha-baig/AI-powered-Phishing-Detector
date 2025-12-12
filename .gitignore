@@ -1,0 +1,12 @@
+/.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+logs/
+cache/
+extension.zip
+models/*.joblib
+LegitPhish Dataset/
+URL-Phish A Feature-Engineered Dataset for Phishin/
+Web page phishing detection/**/dataset_*/
