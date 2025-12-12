@@ -284,6 +284,8 @@ def dashboard_files(path):
     dash_dir = BASE_DIR / 'dashboard'
     return send_from_directory(str(dash_dir), path)
 
+APP.add_url_rule('/', 'home', dashboard_index)
+
 
 if __name__ == '__main__':
     # Run without the Werkzeug reloader to avoid double-spawn in background terminals
