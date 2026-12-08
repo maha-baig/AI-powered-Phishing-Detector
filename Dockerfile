@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y build-essential libssl-dev libxml2-dev 
 
 # Copy requirements and install
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt gunicorn
 
 # Copy app
 COPY . /app
