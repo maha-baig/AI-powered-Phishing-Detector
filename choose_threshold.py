@@ -1,66 +1,68 @@
+import json
 import joblib
 from pathlib import Path
-from train_combined import find_csv_paths, load_and_extract, balance_dataframe, url_to_dataframe
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import confusion_matrix, recall_score
 import numpy as np
+from sklearn.metrics import confusion_matrix, precision_score, recall_score
+from train_combined import prepare_data
+
+MIN_RECALL = 0.88
 
 
-def find_best_threshold(model, X_test, y_test, min_recall=0.85):
-    proba = model.predict_proba(X_test)[:, 1]
-    best = None
-    best_fpr = 1.0
-    for t in np.linspace(0.0, 1.0, 101):
-        preds = (proba >= t).astype(int)
-        tn, fp, fn, tp = confusion_matrix(y_test, preds).ravel()
-        recall = recall_score(y_test, preds)
-        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
-        if recall >= min_recall:
-            if fpr < best_fpr:
-                best_fpr = fpr
-                best = (t, fpr, recall)
-    if best is not None:
-        return best
-    # fallback: return threshold that maximizes recall - fpr
-    best_score = -1
-    best = (0.5, 1.0, 0.0)
-    for t in np.linspace(0.0, 1.0, 101):
-        preds = (proba >= t).astype(int)
-        tn, fp, fn, tp = confusion_matrix(y_test, preds).ravel()
-        recall = recall_score(y_test, preds)
-        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
-        score = recall - fpr
-        if score > best_score:
-            best_score = score
-            best = (t, fpr, recall)
-    return best
+def rates_at(proba, y, t):
+    preds = (proba >= t).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y, preds, labels=[0, 1]).ravel()
+    return {
+        'threshold': round(float(t), 2),
+        'precision': float(precision_score(y, preds, zero_division=0)),
+        'recall': float(recall_score(y, preds, zero_division=0)),
+        'fpr': float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0,
+        'tp': int(tp), 'fp': int(fp), 'tn': int(tn), 'fn': int(fn),
+    }
+
+
+def _middle(rows):
+    """Middle of a run of equally good thresholds, so a flat region does not pick its edge."""
+    rows = sorted(rows, key=lambda r: r['threshold'])
+    return rows[len(rows) // 2]
+
+
+def find_best_threshold(proba, y, min_recall=MIN_RECALL):
+    """Lowest false-positive rate whose recall is at least min_recall; else best recall - FPR."""
+    grid = [rates_at(proba, y, t) for t in np.linspace(0.0, 1.0, 101)]
+    ok = [r for r in grid if r['recall'] >= min_recall]
+    if ok:
+        # lowest FPR, then highest recall; ties resolved to the middle threshold
+        best = min((r['fpr'], -r['recall']) for r in ok)
+        return _middle([r for r in ok if (r['fpr'], -r['recall']) == best])
+    best = max(r['recall'] - r['fpr'] for r in grid)
+    return _middle([r for r in grid if r['recall'] - r['fpr'] == best])
 
 
 def main():
     base = Path(__file__).resolve().parent
-    csvs = find_csv_paths(base)
-    df = load_and_extract(csvs).drop_duplicates(subset=['url']).reset_index(drop=True)
-    df_bal = balance_dataframe(df)
-    X = url_to_dataframe(df_bal['url'].tolist())
-    y = df_bal['label'].values
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
-
     model_path = base / 'models' / 'combined_model_tuned.joblib'
     print('Loading tuned model from', model_path)
     data = joblib.load(model_path)
-    clf = data['model']
+    clf, cols = data['model'], data['feature_columns']
 
-    best = find_best_threshold(clf, X_test, y_test, min_recall=0.88)
-    print('Chosen threshold (min recall 0.88):', best)
-    # also try stricter recall 0.9
-    best2 = find_best_threshold(clf, X_test, y_test, min_recall=0.9)
-    print('Chosen threshold (min recall 0.90):', best2)
+    # Same split and the reputation map saved with the model
+    d = prepare_data(base, reputation_map=data.get('reputation_map'))
 
-    # Save chosen threshold file
-    chosen = best[0] if best is not None else 0.5
-    with open(base / 'models' / 'threshold.txt', 'w') as f:
-        f.write(str(chosen))
-    print('Saved threshold to models/threshold.txt')
+    # Choose on validation only
+    val = find_best_threshold(clf.predict_proba(d.X_val[cols])[:, 1], d.y_val)
+    print(f'Chosen on validation (min recall {MIN_RECALL}):', val)
+
+    # Report once on the held-out test split
+    test = rates_at(clf.predict_proba(d.X_test[cols])[:, 1], d.y_test, val['threshold'])
+    print('Test at that threshold:', test)
+
+    data['threshold'] = val['threshold']
+    joblib.dump(data, model_path)
+    (base / 'models' / 'threshold.txt').write_text(str(val['threshold']))
+    summary = {'min_recall': MIN_RECALL, 'validation': val, 'test': test,
+               'n_train': len(d.y_train), 'n_val': len(d.y_val), 'n_test': len(d.y_test)}
+    (base / 'models' / 'metrics.json').write_text(json.dumps(summary, indent=2))
+    print('Saved threshold into the model file, models/threshold.txt and models/metrics.json')
 
 
 if __name__ == '__main__':

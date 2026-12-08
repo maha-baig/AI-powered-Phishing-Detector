@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import os
 import json
+from reputation import registered_domain, NEUTRAL
 try:
     # optional enrichment functions (batch)
     from enrichment import enrich_urls
@@ -127,15 +128,11 @@ def extract_features(url: str, enrich: dict = None) -> dict:
     features['has_punycode'] = has_punycode(host)
     features['has_homoglyph_seq'] = has_homoglyph_sequence(domain_label)
     features['subdomain_spoof'] = subdomain_spoofing(ext) if ext is not None else 0
-    # domain reputation score (set externally via set_domain_reputation_map)
-    try:
-        from tldextract import extract
-        reg = extract(u).registered_domain
-    except Exception:
-        reg = ''
+    # domain reputation score: share of phishing URLs for this registered domain in the
+    # training data (see reputation.py; set via set_domain_reputation_map). Unknown -> 0.5.
+    reg = registered_domain(u)
     rep = DOMAIN_REPUTATION.get(reg, None) if DOMAIN_REPUTATION is not None else None
-    # if missing, use 0.5 neutral; otherwise numeric value
-    features['domain_reputation'] = float(rep) if rep is not None else 0.5
+    features['domain_reputation'] = float(rep) if rep is not None else NEUTRAL
 
     # Optional enrichment (WHOIS/TLS/HTML) — disabled by default. Enable by setting env var USE_ENRICH=1
     try:
@@ -205,7 +202,8 @@ def url_to_dataframe(urls):
 DOMAIN_REPUTATION = None
 
 
-def set_domain_reputation_map(demap: dict):
+def set_domain_reputation_map(demap):
+    """Set the domain -> reputation map used by extract_features (None or {} = all neutral)."""
     global DOMAIN_REPUTATION
     DOMAIN_REPUTATION = demap
 

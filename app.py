@@ -2,47 +2,75 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import joblib
 import os
-from features import extract_features
+import pandas as pd
+from features import extract_features, set_domain_reputation_map
 from pathlib import Path
 import json
 import datetime
 import requests
 from urllib.parse import urlparse
-import tldextract
+from reputation import registered_domain
 
 APP = Flask(__name__)
 CORS(APP)
 
-# Prefer the tuned combined model if available.
-# Look for `combined_model_tuned.joblib` first, then fall back to `combined_model.joblib`.
+# Model choice: MODEL_FILE (a file name in models/) if set, else the first that exists below.
+# The tuned model comes first because choose_threshold.py sets its threshold.
+# combined_model_enriched.joblib is not served by default: the API does not compute the
+# WHOIS/TLS/HTML enrichment features at request time (that would mean fetching arbitrary
+# user-supplied URLs from the server), so that model would only ever see placeholder values.
 BASE_DIR = Path(__file__).resolve().parent
+MODEL_CANDIDATES = ('combined_model_tuned.joblib', 'combined_model_reputation.joblib', 'combined_model.joblib', 'model.joblib')
 MODEL_PATH = None
-for candidate in ('combined_model_enriched.joblib', 'combined_model_reputation.joblib', 'combined_model_tuned.joblib', 'combined_model.joblib', 'model.joblib'):
-    p = BASE_DIR / 'models' / candidate
-    if p.exists():
-        MODEL_PATH = str(p)
-        break
+if os.environ.get('MODEL_FILE'):
+    MODEL_PATH = str(BASE_DIR / 'models' / Path(os.environ['MODEL_FILE']).name)
+else:
+    for candidate in MODEL_CANDIDATES:
+        p = BASE_DIR / 'models' / candidate
+        if p.exists():
+            MODEL_PATH = str(p)
+            break
 if MODEL_PATH is None:
-    MODEL_PATH = str(BASE_DIR / 'models' / 'combined_model.joblib')
+    MODEL_PATH = str(BASE_DIR / 'models' / MODEL_CANDIDATES[0])
 
+DEFAULT_THRESHOLD = 0.5
+
+
+def _threshold_file():
+    """Threshold from models/threshold.txt (older models without one stored), else None."""
+    try:
+        thresh_path = BASE_DIR / 'models' / 'threshold.txt'
+        if thresh_path.exists():
+            return float(thresh_path.read_text().strip())
+    except Exception as e:
+        print('Could not read threshold file:', e)
+    return None
 
 
 def load_model():
+    """Load the model, its feature order, its training-split reputation map and its threshold."""
     if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError('Model not found. Run `python train.py` to create models/model.joblib')
+        raise FileNotFoundError(f'Model not found at {MODEL_PATH}. Train one first (see README).')
     data = joblib.load(MODEL_PATH)
-    return data['model'], data.get('feature_columns', None)
+    # Apply the same domain-reputation values the model was trained with (None = all neutral).
+    set_domain_reputation_map(data.get('reputation_map'))
+    threshold = data.get('threshold')
+    if threshold is None:
+        threshold = _threshold_file()
+    if threshold is None:
+        threshold = DEFAULT_THRESHOLD
+    print(f'Loaded {MODEL_PATH} (threshold {threshold})')
+    return data['model'], data.get('feature_columns', None), float(threshold)
 
 
-MODEL, FEATURE_COLUMNS = None, None
+MODEL, FEATURE_COLUMNS, THRESHOLD = None, None, DEFAULT_THRESHOLD
 
 
 # Flask 3.x removed `before_first_request`; load model at import time so it's ready.
 try:
-    MODEL, FEATURE_COLUMNS = load_model()
+    MODEL, FEATURE_COLUMNS, THRESHOLD = load_model()
 except FileNotFoundError as e:
     print(f'Warning: {e}')
-    MODEL, FEATURE_COLUMNS = None, None
 
 # track model file modification time and reload on change (development convenience)
 _MODEL_MTIME = None
@@ -53,25 +81,15 @@ except Exception:
 
 
 def _reload_model_if_changed():
-    global MODEL, FEATURE_COLUMNS, _MODEL_MTIME
+    global MODEL, FEATURE_COLUMNS, THRESHOLD, _MODEL_MTIME
     try:
         mtime = Path(MODEL_PATH).stat().st_mtime
         if _MODEL_MTIME is None or mtime > _MODEL_MTIME:
             print('Model file changed; reloading model from', MODEL_PATH)
-            MODEL, FEATURE_COLUMNS = load_model()
+            MODEL, FEATURE_COLUMNS, THRESHOLD = load_model()
             _MODEL_MTIME = mtime
     except Exception:
         pass
-
-# Load optional threshold file saved during tuning
-THRESHOLD = 0.5
-try:
-    thresh_path = BASE_DIR / 'models' / 'threshold.txt'
-    if thresh_path.exists():
-        THRESHOLD = float(thresh_path.read_text().strip())
-        print(f'Using probability threshold from {thresh_path}:', THRESHOLD)
-except Exception as e:
-    print('Could not read threshold file:', e)
 
 
 def _check_api_key():
@@ -97,14 +115,11 @@ def predict():
         return jsonify({'error': 'missing url parameter'}), 400
     _reload_model_if_changed()
     if MODEL is None:
-        return jsonify({'error': 'model not loaded. Run training to create models/combined_model.joblib'}), 503
+        return jsonify({'error': 'model not loaded. Train a model first (see README)'}), 503
     feats = extract_features(url)
-    # keep feature order
-    if FEATURE_COLUMNS:
-        x = [feats[c] for c in FEATURE_COLUMNS]
-    else:
-        x = [feats[k] for k in sorted(feats.keys())]
-    proba = MODEL.predict_proba([x])[0][1]
+    # keep the training feature order and names
+    cols = FEATURE_COLUMNS or sorted(feats.keys())
+    proba = MODEL.predict_proba(pd.DataFrame([[feats[c] for c in cols]], columns=cols))[0][1]
     label = int(proba >= THRESHOLD)
     # append to local predictions log for later analysis
     try:
@@ -228,7 +243,7 @@ def examples():
     # Fallback: search local logs for similar registered domain or path matches
     try:
         parsed = urlparse(url)
-        reg = tldextract.extract(url).registered_domain
+        reg = registered_domain(url)
     except Exception:
         parsed = None
         reg = ''
@@ -251,7 +266,7 @@ def examples():
             if not u:
                 continue
             try:
-                ureg = tldextract.extract(u).registered_domain
+                ureg = registered_domain(u)
             except Exception:
                 ureg = ''
             if reg and ureg and reg == ureg:
@@ -283,7 +298,6 @@ def dashboard_index():
 def dashboard_files(path):
     dash_dir = BASE_DIR / 'dashboard'
     return send_from_directory(str(dash_dir), path)
-
 
 
 if __name__ == '__main__':

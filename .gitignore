@@ -11,3 +11,8 @@ models/*.joblib
 LegitPhish Dataset/
 URL-Phish A Feature-Engineered Dataset for Phishin/
 Web page phishing detection/**/dataset_*/
+
+# labelled datasets (not redistributed) and generated training outputs
+data/
+models/threshold.txt
+models/metrics.json
